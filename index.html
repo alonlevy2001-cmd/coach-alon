@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מעקב מתאמנים</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --card: #21263a;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --green: #43e97b;
+    --text: #e8eaf6;
+    --muted: #8892b0;
+    --border: #2d3355;
+    --radius: 12px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; min-height: 100vh; }
+
+  /* NAV */
+  nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; gap: 8px; height: 56px; position: sticky; top: 0; z-index: 100; }
+  nav .logo { font-size: 1.2rem; font-weight: 700; color: var(--accent); margin-left: auto; }
+  nav button { background: none; border: none; color: var(--muted); cursor: pointer; padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; transition: all 0.2s; }
+  nav button.active, nav button:hover { background: var(--accent); color: #fff; }
+
+  /* MAIN */
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS GRID */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; cursor: pointer; transition: transform 0.15s, border-color 0.15s;
+  }
+  .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .card h3 { font-size: 1.1rem; margin-bottom: 6px; }
+  .card .meta { font-size: 0.82rem; color: var(--muted); }
+  .card .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .tag { background: #2d3355; color: var(--accent); padding: 2px 10px; border-radius: 20px; font-size: 0.75rem; }
+  .tag.green { background: #1a3a2a; color: var(--green); }
+  .tag.red { background: #3a1a2a; color: var(--accent2); }
+
+  /* HEADER ROW */
+  .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .page-header h2 { font-size: 1.4rem; }
+
+  /* BUTTONS */
+  .btn { background: var(--accent); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: opacity 0.2s; }
+  .btn:hover { opacity: 0.85; }
+  .btn.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+  .btn.danger { background: #c0392b; }
+  .btn.small { padding: 6px 14px; font-size: 0.8rem; }
+
+  /* MODAL */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 200; align-items: center; justify-content: center; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+  .modal h3 { font-size: 1.2rem; margin-bottom: 20px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* FORM */
+  .field { margin-bottom: 16px; }
+  label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+  input, select, textarea {
+    width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 10px 14px; font-size: 0.9rem; font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; }
+  select option { background: var(--card); }
+
+  /* TRAINEE DETAIL */
+  .detail-header { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 700; flex-shrink: 0; }
+  .detail-header h2 { font-size: 1.5rem; }
+  .detail-header .sub { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 10px 18px; font-size: 0.9rem; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th { text-align: right; font-size: 0.78rem; color: var(--muted); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 0.88rem; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(108,99,255,0.04); }
+
+  /* SESSION ITEM */
+  .session-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .session-info h4 { font-size: 0.95rem; margin-bottom: 4px; }
+  .session-info .date { font-size: 0.8rem; color: var(--muted); }
+  .session-info .notes { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+
+  /* WORKOUT PLAN */
+  .exercise-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .exercise-row input { padding: 8px 10px; }
+  .remove-btn { background: none; border: none; color: var(--accent2); cursor: pointer; font-size: 1.2rem; padding: 0; }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .stat-box .num { font-size: 2rem; font-weight: 700; color: var(--accent); }
+  .stat-box .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+  /* EMPTY */
+  .empty { text-align: center; color: var(--muted); padding: 48px 20px; }
+  .empty .icon { font-size: 3rem; margin-bottom: 12px; }
+
+  /* SEARCH */
+  .search-bar { background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px 14px; font-size: 0.9rem; width: 220px; }
+
+  /* WORKOUT SECTION */
+  .plan-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+  .plan-card h4 { margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .plan-table th, .plan-table td { font-size: 0.82rem; padding: 6px 10px; }
+
+  @media (max-width: 600px) {
+    .exercise-row { grid-template-columns: 1fr 1fr; }
+    .exercise-row input:first-child { grid-column: 1 / -1; }
+  }
+</style>
+<!-- Firebase SDK (לסנכרון בין מכשירים) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<div id="sync-badge" style="display:none;position:fixed;bottom:14px;left:14px;z-index:300;background:#1a3a2a;color:#43e97b;padding:6px 14px;border-radius:20px;font-family:sans-serif;font-size:0.75rem;border:1px solid #2d5a44">☁️ מסונכרן</div>
+
+<nav>
+  <span class="logo">💪 מאמן אישי</span>
+  <button class="active" onclick="showPage('trainees')">מתאמנים</button>
+  <button onclick="showPage('sessions')">פגישות</button>
+  <button onclick="showPage('stats')">סטטיסטיקות</button>
+</nav>
+
+<main>
+
+<!-- PAGE: TRAINEES -->
+<div class="page active" id="page-trainees">
+  <div class="page-header">
+    <h2>המתאמנים שלי</h2>
+    <div style="display:flex;gap:10px;align-items:center">
+      <input class="search-bar" type="text" placeholder="חיפוש מתאמן..." oninput="renderTrainees(this.value)">
+      <button class="btn" onclick="openTraineeModal()">+ מתאמן חדש</button>
+    </div>
+  </div>
+  <div class="grid" id="trainees-grid"></div>
+</div>
+
+<!-- PAGE: TRAINEE DETAIL -->
+<div class="page" id="page-detail">
+  <button class="btn secondary small" onclick="showPage('trainees')" style="margin-bottom:20px">← חזרה</button>
+  <div class="detail-header">
+    <div class="avatar" id="detail-avatar"></div>
+    <div>
+      <h2 id="detail-name"></h2>
+      <div class="sub" id="detail-sub"></div>
+    </div>
+    <div style="margin-right:auto;display:flex;gap:8px">
+      <button class="btn secondary small" onclick="editCurrentTrainee()">עריכה</button>
+      <button class="btn danger small" onclick="deleteCurrentTrainee()">מחיקה</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('info')">פרופיל</button>
+    <button class="tab-btn" onclick="switchTab('plan')">תוכנית אימון</button>
+    <button class="tab-btn" onclick="switchTab('sessions')">פגישות</button>
+  </div>
+
+  <!-- INFO TAB -->
+  <div class="tab-content active" id="tab-info">
+    <div class="stats-row" id="info-stats"></div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px">
+      <table>
+        <tbody id="info-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PLAN TAB -->
+  <div class="tab-content" id="tab-plan">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <span style="color:var(--muted);font-size:0.88rem">תוכניות האימון של המתאמן</span>
+      <button class="btn" onclick="openPlanModal()">+ תוכנית חדשה</button>
+    </div>
+    <div id="plans-list"></div>
+  </div>
+
+  <!-- SESSIONS TAB -->
+  <div class="tab-content" id="tab-sessions">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <span style="color:var(--muted);font-size:0.88rem">היסטוריית פגישות</span>
+      <button class="btn" onclick="openSessionModal()">+ פגישה חדשה</button>
+    </div>
+    <div id="sessions-list"></div>
+  </div>
+</div>
+
+<!-- PAGE: ALL SESSIONS -->
+<div class="page" id="page-sessions">
+  <div class="page-header">
+    <h2>כל הפגישות</h2>
+    <button class="btn" onclick="openSessionModalGlobal()">+ פגישה חדשה</button>
+  </div>
+  <div id="all-sessions-list" style="margin-top:20px"></div>
+</div>
+
+<!-- PAGE: STATS -->
+<div class="page" id="page-stats">
+  <div class="page-header"><h2>סטטיסטיקות</h2></div>
+  <div class="stats-row" style="margin-top:20px" id="global-stats"></div>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-top:8px">
+    <h3 style="margin-bottom:14px;font-size:1rem">פגישות לפי מתאמן</h3>
+    <div id="sessions-by-trainee"></div>
+  </div>
+</div>
+
+</main>
+
+<!-- MODAL: TRAINEE -->
+<div class="overlay" id="modal-trainee">
+  <div class="modal">
+    <h3 id="trainee-modal-title">הוספת מתאמן</h3>
+    <div class="field"><label>שם מלא *</label><input id="t-name" type="text" placeholder="שם המתאמן"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field"><label>גיל</label><input id="t-age" type="number" min="5" max="120" placeholder="גיל"></div>
+      <div class="field"><label>מגדר</label>
+        <select id="t-gender"><option value="">לא צוין</option><option value="זכר">זכר</option><option value="נקבה">נקבה</option></select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field"><label>משקל (ק"ג)</label><input id="t-weight" type="number" step="0.1" placeholder="משקל"></div>
+      <div class="field"><label>גובה (ס"מ)</label><input id="t-height" type="number" placeholder="גובה"></div>
+    </div>
+    <div class="field"><label>טלפון</label><input id="t-phone" type="tel" placeholder="05x-xxxxxxx"></div>
+    <div class="field"><label>יעד / מטרה</label><input id="t-goal" type="text" placeholder="לדוגמה: ירידה במשקל, בניית שריר..."></div>
+    <div class="field"><label>הערות</label><textarea id="t-notes" placeholder="מידע רפואי, העדפות, הגבלות..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn secondary" onclick="closeModal('modal-trainee')">ביטול</button>
+      <button class="btn" onclick="saveTrainee()">שמירה</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SESSION -->
+<div class="overlay" id="modal-session">
+  <div class="modal">
+    <h3 id="session-modal-title">הוספת פגישה</h3>
+    <div class="field"><label>מתאמן</label>
+      <select id="s-trainee"></select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field"><label>תאריך *</label><input id="s-date" type="date"></div>
+      <div class="field"><label>שעה</label><input id="s-time" type="time"></div>
+    </div>
+    <div class="field"><label>סוג אימון</label>
+      <select id="s-type">
+        <option value="כוח">כוח</option>
+        <option value="קרדיו">קרדיו</option>
+        <option value="פונקציונלי">פונקציונלי</option>
+        <option value="גמישות">גמישות</option>
+        <option value="HIIT">HIIT</option>
+        <option value="אחר">אחר</option>
+      </select>
+    </div>
+    <div class="field"><label>משך (דקות)</label><input id="s-duration" type="number" min="10" max="300" placeholder="60"></div>
+    <div class="field"><label>הערות / סיכום אימון</label><textarea id="s-notes" placeholder="מה עשינו, ביצועים, שיפורים..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn secondary" onclick="closeModal('modal-session')">ביטול</button>
+      <button class="btn" onclick="saveSession()">שמירה</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PLAN -->
+<div class="overlay" id="modal-plan">
+  <div class="modal" style="max-width:640px">
+    <h3 id="plan-modal-title">תוכנית אימון חדשה</h3>
+    <div class="field"><label>שם התוכנית *</label><input id="p-name" type="text" placeholder="לדוגמה: שגרה A - פלג עליון"></div>
+    <div class="field"><label>ימי אימון</label><input id="p-days" type="text" placeholder="לדוגמה: ראשון, שלישי, חמישי"></div>
+    <div class="field"><label>תיאור / הוראות כלליות</label><textarea id="p-desc" placeholder="הנחיות לאימון..."></textarea></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <label style="font-size:0.82rem;color:var(--muted)">תרגילים</label>
+      <button class="btn secondary small" onclick="addExerciseRow()">+ תרגיל</button>
+    </div>
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 32px;gap:6px;margin-bottom:6px">
+      <span style="font-size:0.75rem;color:var(--muted)">תרגיל</span>
+      <span style="font-size:0.75rem;color:var(--muted)">סטים</span>
+      <span style="font-size:0.75rem;color:var(--muted)">חזרות</span>
+      <span style="font-size:0.75rem;color:var(--muted)">משקל/הערה</span>
+      <span></span>
+    </div>
+    <div id="exercises-container"></div>
+    <div class="modal-footer">
+      <button class="btn secondary" onclick="closeModal('modal-plan')">ביטול</button>
+      <button class="btn" onclick="savePlan()">שמירה</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========================================================================
+//  הגדרות סנכרון ענן (Firebase)
+//  הדבק כאן את הקונפיג שתקבל מ-Firebase במקום ה-"PASTE_HERE".
+//  אם משאירים ריק — האפליקציה עובדת מקומית בלבד, בלי סנכרון.
+// ========================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCSEeLqVFKO0ZjFO2WzyD_yyzHRi5qN-VE",
+  authDomain: "coach-app-b5fbc.firebaseapp.com",
+  projectId: "coach-app-b5fbc",
+  storageBucket: "coach-app-b5fbc.firebasestorage.app",
+  messagingSenderId: "579279477070",
+  appId: "1:579279477070:web:8bffb5aa6cb62c159ba61f"
+};
+const WORKSPACE_ID = "alon-coach"; // מזהה הסביבה שלך — אל תשנה אחרי ההתחלה
+
+// ===== STORAGE (with fallback if localStorage is blocked) =====
+let _memStore = {};
+const store = {
+  getItem(k) { try { return localStorage.getItem(k); } catch(e) { return _memStore[k] || null; } },
+  setItem(k, v) { try { localStorage.setItem(k, v); } catch(e) { _memStore[k] = v; } }
+};
+
+let db;
+try {
+  db = JSON.parse(store.getItem('pt_db') || 'null') || { trainees: [], sessions: [], plans: [] };
+} catch(e) {
+  db = { trainees: [], sessions: [], plans: [] };
+}
+
+let currentTraineeId = null;
+let editingTraineeId = null;
+let editingSessionId = null;
+let editingPlanId = null;
+let currentNavPage = 'trainees';
+
+// ===== CLOUD SYNC STATE =====
+let fbDoc = null;      // Firestore document reference (set when configured)
+let fbReady = false;   // true once cloud is connected
+let applyingRemote = false; // guard: don't echo remote updates back up
+
+function save() {
+  try { store.setItem('pt_db', JSON.stringify(db)); } catch(e) {}
+  if (fbReady && fbDoc && !applyingRemote) {
+    fbDoc.set({ trainees: db.trainees, sessions: db.sessions, plans: db.plans })
+      .catch(err => console.warn('שמירה לענן נכשלה:', err));
+  }
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+// ===== SEED: נדב + תוכניות אימון (idempotent — מוסיף רק מה שחסר) =====
+(function seedData() {
+  let changed = false;
+  // ודא שנדב קיים
+  let nadav = db.trainees.find(t => t.name === 'נדב');
+  if (!nadav) {
+    nadav = { id: uid(), createdAt: new Date().toISOString(), name: 'נדב', goal: '', notes: '' };
+    db.trainees.push(nadav);
+    changed = true;
+  }
+  // תוכניות לזריעה — נוספות רק אם שם התוכנית עדיין לא קיים לנדב
+  const seedPlans = [
+    {
+      name: 'אימון 1',
+      days: '',
+      desc: 'חימום (כפול 3):\n• 5 דק אופניים\n• 10 Box Jump\n• 10 Sit Up\n• 30 שניות פלאנק\n• דקה מנוחה\n\nחלק 2: בטן + שחרור ומתיחות בסוף האימון.',
+      exercises: [
+        { name: 'סקוואט', sets: '3', reps: '10-12', note: 'טכניקה' },
+        { name: 'מתח עם גומייה / פולי עליון', sets: '3', reps: '10-12', note: '' },
+        { name: 'שכיבות סמיכה', sets: '3', reps: '10-12', note: '' },
+        { name: 'לחיצת כתפיים בישיבה - ארנולד', sets: '3', reps: '10-12', note: '' },
+        { name: 'יד קדמית עם דמבלים', sets: '3', reps: '10-12', note: '' },
+        { name: 'יד אחורית דמבל', sets: '3', reps: '10-12', note: '' }
+      ]
+    },
+    {
+      name: 'אימון 3',
+      days: '',
+      desc: 'חימום (כפול 2):\n• 3 דק אופניים\n• 5 Step Up\n• 5 Box Jump\n• 20 Mountain Climbers\n• 5 Sit Up\n• דקה מנוחה\n\nחלק 2: בטן + שחרור ומתיחות בסוף האימון.',
+      exercises: [
+        { name: 'סקוואט עם משקל', sets: '3', reps: '10-12', note: 'טכניקה' },
+        { name: 'פולי עליון', sets: '3', reps: '10-12', note: '' },
+        { name: 'באנץ׳ פרס', sets: '3', reps: '10-12', note: '' },
+        { name: 'הרחקת כתפיים לצדדים', sets: '3', reps: '10-12', note: '' },
+        { name: 'יד קדמית כנגד פולי תחתון', sets: '3', reps: '10-12', note: '' },
+        { name: 'יד אחורית דמבל', sets: '3', reps: '10-12', note: '' }
+      ]
+    }
+  ];
+  seedPlans.forEach(sp => {
+    if (!db.plans.some(p => p.traineeId === nadav.id && p.name === sp.name)) {
+      db.plans.push({ id: uid(), createdAt: new Date().toISOString(), traineeId: nadav.id, ...sp });
+      changed = true;
+    }
+  });
+  if (changed) save();
+})();
+
+// Global error catcher — shows once if JS crashes on load
+window.onerror = function(msg, src, line) {
+  document.body.innerHTML = `<div style="padding:40px;color:#ff6584;font-family:sans-serif;direction:rtl">
+    <h2>שגיאת JavaScript</h2><p>${msg}</p><p>שורה: ${line}</p>
+    <p style="margin-top:16px;color:#8892b0">העתק את השגיאה ושלח אותה לתמיכה.</p>
+  </div>`;
+};
+
+// ===== PAGES =====
+function showPage(name, traineeId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  if (name === 'detail') {
+    document.getElementById('page-detail').classList.add('active');
+    currentTraineeId = traineeId;
+    renderDetail();
+  } else {
+    document.getElementById('page-' + name).classList.add('active');
+    const btns = document.querySelectorAll('nav button');
+    if (name === 'trainees') btns[0].classList.add('active');
+    else if (name === 'sessions') { btns[1].classList.add('active'); renderAllSessions(); }
+    else if (name === 'stats') { btns[2].classList.add('active'); renderStats(); }
+    currentNavPage = name;
+  }
+}
+
+// ===== TABS =====
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['info','plan','sessions'][i] === name));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ===== MODALS =====
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+// ===== TRAINEES =====
+function renderTrainees(filter = '') {
+  const grid = document.getElementById('trainees-grid');
+  let list = db.trainees;
+  if (filter) list = list.filter(t => t.name.includes(filter) || (t.goal||'').includes(filter));
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="icon">🏋️</div>אין מתאמנים עדיין — הוסף את הראשון!</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(t => {
+    const sessions = db.sessions.filter(s => s.traineeId === t.id);
+    const lastSession = sessions.sort((a,b) => b.date.localeCompare(a.date))[0];
+    return `<div class="card" onclick="showPage('detail','${t.id}')">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+        <div class="avatar" style="width:44px;height:44px;font-size:1.1rem">${initials(t.name)}</div>
+        <div>
+          <h3>${t.name}</h3>
+          <div class="meta">${t.age ? t.age + ' שנים' : ''}${t.gender ? ' · ' + t.gender : ''}</div>
+        </div>
+      </div>
+      ${t.goal ? `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:8px">🎯 ${t.goal}</div>` : ''}
+      <div class="tags">
+        <span class="tag green">${sessions.length} פגישות</span>
+        ${lastSession ? `<span class="tag">אחרון: ${formatDate(lastSession.date)}</span>` : '<span class="tag">טרם היה אימון</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openTraineeModal(id) {
+  editingTraineeId = id || null;
+  const t = id ? db.trainees.find(x => x.id === id) : null;
+  document.getElementById('trainee-modal-title').textContent = t ? 'עריכת מתאמן' : 'הוספת מתאמן';
+  ['name','age','gender','weight','height','phone','goal','notes'].forEach(f => {
+    document.getElementById('t-' + f).value = t ? (t[f] || '') : '';
+  });
+  openModal('modal-trainee');
+}
+
+function saveTrainee() {
+  const name = document.getElementById('t-name').value.trim();
+  if (!name) { alert('נא להזין שם'); return; }
+  const data = {
+    name, age: document.getElementById('t-age').value,
+    gender: document.getElementById('t-gender').value,
+    weight: document.getElementById('t-weight').value,
+    height: document.getElementById('t-height').value,
+    phone: document.getElementById('t-phone').value.trim(),
+    goal: document.getElementById('t-goal').value.trim(),
+    notes: document.getElementById('t-notes').value.trim(),
+    updatedAt: new Date().toISOString()
+  };
+  if (editingTraineeId) {
+    const i = db.trainees.findIndex(t => t.id === editingTraineeId);
+    db.trainees[i] = { ...db.trainees[i], ...data };
+  } else {
+    db.trainees.push({ id: uid(), createdAt: new Date().toISOString(), ...data });
+  }
+  save(); closeModal('modal-trainee');
+  if (editingTraineeId && currentTraineeId === editingTraineeId) renderDetail();
+  else renderTrainees();
+}
+
+function editCurrentTrainee() { openTraineeModal(currentTraineeId); }
+
+function deleteCurrentTrainee() {
+  const t = db.trainees.find(x => x.id === currentTraineeId);
+  if (!confirm(`למחוק את ${t.name}? פעולה זו תמחק גם את כל הפגישות והתוכניות שלו.`)) return;
+  db.trainees = db.trainees.filter(x => x.id !== currentTraineeId);
+  db.sessions = db.sessions.filter(x => x.traineeId !== currentTraineeId);
+  db.plans = db.plans.filter(x => x.traineeId !== currentTraineeId);
+  save(); showPage('trainees'); renderTrainees();
+}
+
+// ===== DETAIL =====
+function renderDetail() {
+  const t = db.trainees.find(x => x.id === currentTraineeId);
+  if (!t) return;
+  document.getElementById('detail-avatar').textContent = initials(t.name);
+  document.getElementById('detail-name').textContent = t.name;
+  const sessions = db.sessions.filter(s => s.traineeId === t.id);
+  document.getElementById('detail-sub').textContent =
+    [t.age && t.age + ' שנים', t.gender, t.phone].filter(Boolean).join(' · ');
+
+  // info stats
+  const bmi = t.weight && t.height ? (t.weight / ((t.height/100)**2)).toFixed(1) : null;
+  document.getElementById('info-stats').innerHTML = [
+    { num: sessions.length, lbl: 'סה"כ פגישות' },
+    { num: t.weight ? t.weight + ' ק"ג' : '—', lbl: 'משקל' },
+    { num: t.height ? t.height + ' ס"מ' : '—', lbl: 'גובה' },
+    { num: bmi || '—', lbl: 'BMI' }
+  ].map(s => `<div class="stat-box"><div class="num">${s.num}</div><div class="lbl">${s.lbl}</div></div>`).join('');
+
+  // info table
+  const rows = [
+    ['יעד', t.goal], ['הערות', t.notes], ['נרשם', t.createdAt ? formatDate(t.createdAt.slice(0,10)) : '']
+  ].filter(r => r[1]);
+  document.getElementById('info-table').innerHTML = rows.map(([k,v]) =>
+    `<tr><th style="width:120px;color:var(--muted);font-weight:600;font-size:0.82rem">${k}</th><td>${v}</td></tr>`
+  ).join('') || '<tr><td style="color:var(--muted)">אין מידע נוסף</td></tr>';
+
+  renderPlans();
+  renderDetailSessions();
+}
+
+// ===== PLANS =====
+function renderPlans() {
+  const plans = db.plans.filter(p => p.traineeId === currentTraineeId);
+  const el = document.getElementById('plans-list');
+  if (!plans.length) { el.innerHTML = `<div class="empty"><div class="icon">📋</div>אין תוכניות עדיין</div>`; return; }
+  el.innerHTML = plans.map(p => `
+    <div class="plan-card">
+      <h4>${p.name} <div style="display:flex;gap:8px">
+        <button class="btn secondary small" onclick="openPlanModal('${p.id}')">עריכה</button>
+        <button class="btn danger small" onclick="deletePlan('${p.id}')">מחיקה</button>
+      </div></h4>
+      ${p.days ? `<div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">📅 ${p.days}</div>` : ''}
+      ${p.desc ? `<div style="font-size:0.82rem;margin-bottom:10px">${p.desc}</div>` : ''}
+      ${p.exercises && p.exercises.length ? `
+        <table class="plan-table">
+          <thead><tr><th>תרגיל</th><th>סטים</th><th>חזרות</th><th>משקל/הערה</th></tr></thead>
+          <tbody>${p.exercises.map(e => `<tr>
+            <td>${e.name}</td><td>${e.sets||''}</td><td>${e.reps||''}</td><td>${e.note||''}</td>
+          </tr>`).join('')}</tbody>
+        </table>` : ''}
+    </div>`).join('');
+}
+
+function openPlanModal(id) {
+  editingPlanId = id || null;
+  const p = id ? db.plans.find(x => x.id === id) : null;
+  document.getElementById('plan-modal-title').textContent = p ? 'עריכת תוכנית' : 'תוכנית אימון חדשה';
+  document.getElementById('p-name').value = p ? p.name : '';
+  document.getElementById('p-days').value = p ? (p.days||'') : '';
+  document.getElementById('p-desc').value = p ? (p.desc||'') : '';
+  const container = document.getElementById('exercises-container');
+  container.innerHTML = '';
+  (p && p.exercises || []).forEach(e => addExerciseRow(e));
+  if (!p || !p.exercises || !p.exercises.length) addExerciseRow();
+  openModal('modal-plan');
+}
+
+function addExerciseRow(ex) {
+  const div = document.createElement('div');
+  div.className = 'exercise-row';
+  div.innerHTML = `
+    <input type="text" placeholder="שם תרגיל" value="${ex?.name||''}">
+    <input type="text" placeholder="3" value="${ex?.sets||''}">
+    <input type="text" placeholder="12" value="${ex?.reps||''}">
+    <input type="text" placeholder="משקל / הערה" value="${ex?.note||''}">
+    <button class="remove-btn" onclick="this.parentElement.remove()">×</button>`;
+  document.getElementById('exercises-container').appendChild(div);
+}
+
+function savePlan() {
+  const name = document.getElementById('p-name').value.trim();
+  if (!name) { alert('נא להזין שם לתוכנית'); return; }
+  const exercises = [...document.getElementById('exercises-container').querySelectorAll('.exercise-row')]
+    .map(row => {
+      const inputs = row.querySelectorAll('input');
+      return { name: inputs[0].value.trim(), sets: inputs[1].value.trim(), reps: inputs[2].value.trim(), note: inputs[3].value.trim() };
+    }).filter(e => e.name);
+  const data = { name, days: document.getElementById('p-days').value.trim(), desc: document.getElementById('p-desc').value.trim(), exercises, traineeId: currentTraineeId };
+  if (editingPlanId) {
+    const i = db.plans.findIndex(p => p.id === editingPlanId);
+    db.plans[i] = { ...db.plans[i], ...data };
+  } else {
+    db.plans.push({ id: uid(), createdAt: new Date().toISOString(), ...data });
+  }
+  save(); closeModal('modal-plan'); renderPlans();
+}
+
+function deletePlan(id) {
+  if (!confirm('למחוק תוכנית זו?')) return;
+  db.plans = db.plans.filter(p => p.id !== id);
+  save(); renderPlans();
+}
+
+// ===== SESSIONS =====
+function renderDetailSessions() {
+  const sessions = db.sessions.filter(s => s.traineeId === currentTraineeId).sort((a,b) => b.date.localeCompare(a.date));
+  const el = document.getElementById('sessions-list');
+  if (!sessions.length) { el.innerHTML = `<div class="empty"><div class="icon">📅</div>אין פגישות עדיין</div>`; return; }
+  el.innerHTML = sessions.map(s => sessionCard(s, false)).join('');
+}
+
+function gcalUrl(s) {
+  const t = db.trainees.find(x => x.id === s.traineeId);
+  const title = encodeURIComponent(`אימון ${s.type || ''} – ${t ? t.name : ''}`);
+  const details = encodeURIComponent([s.notes, s.duration ? `משך: ${s.duration} דקות` : ''].filter(Boolean).join('\n'));
+  // Build date string: YYYYMMDDTHHMMSS
+  const dateStr = s.date.replace(/-/g, '');
+  let start, end;
+  if (s.time) {
+    const [hh, mm] = s.time.split(':');
+    const dur = parseInt(s.duration) || 60;
+    start = `${dateStr}T${hh}${mm}00`;
+    const endDate = new Date(`${s.date}T${s.time}:00`);
+    endDate.setMinutes(endDate.getMinutes() + dur);
+    end = endDate.toISOString().replace(/[-:]/g,'').slice(0,15);
+  } else {
+    start = dateStr;
+    end = dateStr;
+  }
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}`;
+}
+
+function sessionCard(s, showTrainee) {
+  const t = db.trainees.find(x => x.id === s.traineeId);
+  return `<div class="session-item">
+    <div class="session-info">
+      ${showTrainee && t ? `<div style="font-size:0.78rem;color:var(--accent);margin-bottom:4px">${t.name}</div>` : ''}
+      <h4>${s.type || 'אימון'} ${s.duration ? '· ' + s.duration + ' דק' : ''}</h4>
+      <div class="date">${formatDate(s.date)}${s.time ? ' · ' + s.time : ''}</div>
+      ${s.notes ? `<div class="notes">${s.notes}</div>` : ''}
+    </div>
+    <div style="display:flex;gap:8px;flex-shrink:0">
+      <a href="${gcalUrl(s)}" target="_blank" class="btn secondary small" title="הוסף לגוגל קאלנדר">📅 יומן</a>
+      <button class="btn danger small" onclick="deleteSession('${s.id}')">מחיקה</button>
+    </div>
+  </div>`;
+}
+
+function openSessionModal() {
+  editingSessionId = null;
+  populateTraineeSelect(currentTraineeId);
+  document.getElementById('session-modal-title').textContent = 'הוספת פגישה';
+  document.getElementById('s-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('s-time').value = '';
+  document.getElementById('s-duration').value = '60';
+  document.getElementById('s-notes').value = '';
+  document.getElementById('s-type').value = 'כוח';
+  openModal('modal-session');
+}
+
+function openSessionModalGlobal() {
+  editingSessionId = null;
+  populateTraineeSelect();
+  document.getElementById('session-modal-title').textContent = 'הוספת פגישה';
+  document.getElementById('s-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('s-time').value = '';
+  document.getElementById('s-duration').value = '60';
+  document.getElementById('s-notes').value = '';
+  openModal('modal-session');
+}
+
+function populateTraineeSelect(selectedId) {
+  const sel = document.getElementById('s-trainee');
+  sel.innerHTML = db.trainees.map(t => `<option value="${t.id}" ${t.id === selectedId ? 'selected' : ''}>${t.name}</option>`).join('');
+}
+
+function saveSession() {
+  const traineeId = document.getElementById('s-trainee').value;
+  const date = document.getElementById('s-date').value;
+  if (!traineeId || !date) { alert('נא לבחור מתאמן ותאריך'); return; }
+  const data = {
+    traineeId, date, time: document.getElementById('s-time').value,
+    type: document.getElementById('s-type').value,
+    duration: document.getElementById('s-duration').value,
+    notes: document.getElementById('s-notes').value.trim()
+  };
+  db.sessions.push({ id: uid(), createdAt: new Date().toISOString(), ...data });
+  save(); closeModal('modal-session');
+  if (currentTraineeId === traineeId) renderDetailSessions();
+  renderAllSessions();
+}
+
+function deleteSession(id) {
+  if (!confirm('למחוק פגישה זו?')) return;
+  db.sessions = db.sessions.filter(s => s.id !== id);
+  save();
+  renderDetailSessions();
+  renderAllSessions();
+}
+
+function renderAllSessions() {
+  const sessions = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
+  const el = document.getElementById('all-sessions-list');
+  if (!sessions.length) { el.innerHTML = `<div class="empty"><div class="icon">📅</div>אין פגישות עדיין</div>`; return; }
+  el.innerHTML = sessions.map(s => sessionCard(s, true)).join('');
+}
+
+// ===== STATS =====
+function renderStats() {
+  const totalTrainees = db.trainees.length;
+  const totalSessions = db.sessions.length;
+  const thisMonth = new Date().toISOString().slice(0,7);
+  const monthSessions = db.sessions.filter(s => s.date.startsWith(thisMonth)).length;
+  const avgDuration = db.sessions.length ? Math.round(db.sessions.reduce((a,s) => a + (parseInt(s.duration)||0), 0) / db.sessions.length) : 0;
+
+  document.getElementById('global-stats').innerHTML = [
+    { num: totalTrainees, lbl: 'מתאמנים פעילים' },
+    { num: totalSessions, lbl: 'סה"כ פגישות' },
+    { num: monthSessions, lbl: 'פגישות החודש' },
+    { num: avgDuration ? avgDuration + ' דק' : '—', lbl: 'ממוצע אורך פגישה' }
+  ].map(s => `<div class="stat-box"><div class="num">${s.num}</div><div class="lbl">${s.lbl}</div></div>`).join('');
+
+  const byTrainee = db.trainees.map(t => ({
+    name: t.name,
+    count: db.sessions.filter(s => s.traineeId === t.id).length
+  })).sort((a,b) => b.count - a.count);
+
+  document.getElementById('sessions-by-trainee').innerHTML = byTrainee.map(t => `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+      <div style="width:120px;font-size:0.88rem">${t.name}</div>
+      <div style="flex:1;background:var(--bg);border-radius:20px;height:10px;overflow:hidden">
+        <div style="background:var(--accent);height:100%;width:${byTrainee[0].count ? (t.count/byTrainee[0].count*100) : 0}%;border-radius:20px"></div>
+      </div>
+      <div style="width:40px;text-align:left;font-size:0.85rem;color:var(--muted)">${t.count}</div>
+    </div>`).join('') || '<div style="color:var(--muted)">אין נתונים</div>';
+}
+
+// ===== UTILS =====
+function initials(name) { return name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase(); }
+function formatDate(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+
+// ===== REFRESH CURRENT VIEW (after remote sync update) =====
+function refreshCurrentView() {
+  if (document.getElementById('page-detail').classList.contains('active') && currentTraineeId
+      && db.trainees.some(t => t.id === currentTraineeId)) {
+    renderDetail();
+  } else if (document.getElementById('page-sessions').classList.contains('active')) {
+    renderAllSessions();
+  } else if (document.getElementById('page-stats').classList.contains('active')) {
+    renderStats();
+  } else {
+    showPage('trainees'); renderTrainees();
+  }
+}
+
+// ===== CLOUD SYNC INIT =====
+(function initCloud() {
+  const enabled = firebaseConfig.apiKey && firebaseConfig.apiKey !== 'PASTE_HERE';
+  if (!enabled) return; // local-only mode
+  try {
+    firebase.initializeApp(firebaseConfig);
+    const fs = firebase.firestore();
+    fbDoc = fs.collection('workspaces').doc(WORKSPACE_ID);
+    document.getElementById('sync-badge').style.display = 'block';
+    document.getElementById('sync-badge').textContent = '☁️ מתחבר...';
+    fbDoc.onSnapshot(snap => {
+      if (snap.exists) {
+        const data = snap.data();
+        applyingRemote = true;
+        db = { trainees: data.trainees || [], sessions: data.sessions || [], plans: data.plans || [] };
+        try { store.setItem('pt_db', JSON.stringify(db)); } catch(e) {}
+        applyingRemote = false;
+        fbReady = true;
+        refreshCurrentView();
+      } else {
+        // המסמך עוד לא קיים — מעלים את הנתונים המקומיים פעם ראשונה
+        fbReady = true;
+        fbDoc.set({ trainees: db.trainees, sessions: db.sessions, plans: db.plans });
+      }
+      document.getElementById('sync-badge').textContent = '☁️ מסונכרן';
+    }, err => {
+      console.warn('חיבור הענן נכשל:', err);
+      document.getElementById('sync-badge').textContent = '⚠️ אין סנכרון';
+    });
+  } catch(e) {
+    console.warn('אתחול Firebase נכשל:', e);
+  }
+})();
+
+// ===== INIT =====
+renderTrainees();
+</script>
+</body>
+</html>
